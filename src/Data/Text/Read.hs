@@ -29,6 +29,7 @@ import Data.Text.Internal as T (Text(..))
 import Data.Text.Array as A
 import Data.Text.Internal.Private (spanAscii_)
 import Data.Text.Internal.Read
+import Data.Text.Internal.Read.FastFloat (readDoubleStrict, readFloatStrict)
 import Data.Text.Internal.Builder.Int.Digits (Base(..), base10, base16)
 import qualified Data.Text.Unsafe as TU
 import Data.Word (Word, Word8, Word16, Word32, Word64)
@@ -172,7 +173,12 @@ signed f = runP (signa (P f))
 -- >rational "3e"    == Right (3.0, "e")
 -- >rational "1e9223372036854775808" == Left "exponent out of range"
 rational :: Fractional a => Reader a
-{-# SPECIALIZE rational :: Reader Double #-}
+{-# INLINE [1] rational #-}
+{-# SPECIALIZE rational :: Reader Rational #-}
+{-# RULES
+    "text:rational/Double" rational = readDoubleStrict;
+    "text:rational/Float"  rational = readFloatStrict
+  #-}
 rational = floaty $ \real frac fracDenom power ->
   -- We must be careful to prevent DDoS attacks: if the return type is 'Double',
   -- a client rightfully expects 'rational' to operate within bounded memory.
@@ -187,22 +193,14 @@ rational = floaty $ \real frac fracDenom power ->
                          else n % (fracDenom * 10 ^ negate power)
   else fromRational (real % 1 + frac % fracDenom) * (10 ^^ power)
 
--- | Read a rational number.
+-- | Read a rational number as a 'Double'.
 --
 -- The syntax accepted by this function is the same as for 'rational'.
 --
--- /Note/: This function is almost ten times faster than 'rational',
--- but is slightly less accurate.
---
--- The 'Double' type supports about 16 decimal places of accuracy.
--- For 94.2% of numbers, this function and 'rational' give identical
--- results, but for the remaining 5.8%, this function loses precision
--- around the 15th decimal place.  For 0.001% of numbers, this
--- function will lose precision at the 13th or 14th decimal place.
+-- The result is correctly rounded to the nearest IEEE 754 'Double'
+-- (ties to even).
 double :: Reader Double
-double = floaty $ \real frac fracDenom power ->
-                   (fromInteger real +
-                   fromInteger frac / fromInteger fracDenom) * (10 ^^ power)
+double = readDoubleStrict
 
 signa :: Num a => Parser a -> Parser a
 {-# SPECIALIZE signa :: Parser Int -> Parser Int #-}

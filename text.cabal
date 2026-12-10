@@ -218,6 +218,10 @@ library
     Data.Text.Show
     Data.Text.Internal.Exception
     Data.Text.Internal.Measure
+    Data.Text.Internal.Read.Exact
+    Data.Text.Internal.Read.FastFloat
+    Data.Text.Internal.Read.Lexer
+    Data.Text.Internal.Read.Pow5
     Data.Text.Internal.Reverse
     Data.Text.Internal.Transformation
     Data.Text.Internal.IsAscii
